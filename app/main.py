@@ -1,31 +1,38 @@
+
+from huggingface_hub import InferenceClient
+from dotenv import load_dotenv
 import os
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
 
-from .llm import LLM
 
-app = FastAPI()
+class LLM():
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # Allow all origins
-    allow_credentials=True,
-    allow_methods=["*"],  # Allow all HTTP methods
-    allow_headers=["*"],  # Allow all headers
-)
+    def __init__(self):
+            
+        load_dotenv()
 
-llm = LLM()
+        self.__client = InferenceClient(
+            api_key=os.getenv("HF_TOKEN"),
+            provider="auto",
+        )
 
-@app.get("/")
-def health_check():
-    return {"message": "Hello, World!"}
+        self.__messages = [
+            {
+                "role": "system",
+                "content": "You are a helpful assistant that helps users find information."
+            }
+        ]
 
-@app.get("/chat/{query}")
-def chat(query: str):
-    response = llm.chat(query)
-    return {"response": response}
+    def chat(self, query):
 
-if __name__ == "__main__":
-    import uvicorn
-    port = int(os.getenv("PORT", 8000))
-    uvicorn.run(app, host="127.0.0.1", port=port)
+        self.__messages.append({"role": "user", "content": query})
+        
+        completion = self.__client.chat.completions.create(
+            model="deepseek-ai/DeepSeek-V3-0324",
+            messages = self.__messages
+        )
+
+        response = completion.choices[0].message.content
+
+        self.__messages.append({"role": "assistant", "content": response})
+
+        return response
